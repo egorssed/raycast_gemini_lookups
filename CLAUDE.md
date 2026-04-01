@@ -4,23 +4,33 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Raycast Quick Brain — a set of Raycast script commands that pipe short queries to Gemini 2.0 Flash and return answers inline. Stateless, no UI beyond Raycast's native output panel.
+Raycast Quick Brain — two Raycast script commands that pipe queries to Gemini and stream answers inline. Stateless, no UI beyond Raycast's native output panel.
 
 ## Architecture
 
-- `config.sh` — shared config sourced by all script commands; holds `GEMINI_API_KEY` and `MODEL` vars
-- `ask.sh` — argument-mode script command (query typed in Raycast bar)
-- `ask-clipboard.sh` — clipboard-mode variant (reads from `pbpaste`)
+```
+.env            — GEMINI_API_KEY (never commit)
+lib.sh          — shared call_gemini() function; streams via SSE (streamGenerateContent)
+translate.sh    — Raycast command: dictionary-style Russian ↔ English translation
+ask.sh          — Raycast command: general quick-question answering
+```
 
-Both scripts must include Raycast metadata headers (see https://github.com/raycast/script-commands) and call the Gemini REST API via `curl`.
+`lib.sh` contains the single `call_gemini MODEL SYSTEM_PROMPT USER_QUERY` function used by both scripts. It calls `streamGenerateContent?alt=sse` and prints tokens as they arrive via Python's `urllib`.
+
+## Models
+
+- **translate.sh** → `gemini-2.5-flash-lite` (cheap, fast, sufficient for dictionary lookups)
+- **ask.sh** → `gemini-2.5-flash` (smarter, for open-ended questions)
+
+Model string is a single variable at the top of each script — easy to swap.
+
+## Raycast Setup
+
+Scripts must be executable (`chmod +x`). Add the directory in Raycast → Extensions → + → Add Script Directory. Changes to scripts are picked up immediately on next invocation.
+
+Hotkeys assigned: F5 → Translate, F6 → Ask AI (F4 Spotlight and F5 Dictation were remapped away in System Settings first).
 
 ## API
 
-Gemini via `generativelanguage.googleapis.com`. Free tier: 15 req/min, 1M tokens/day.
-
-## Key Constraints
-
-- Scripts must be executable (`chmod +x`) with proper shebangs
-- `config.sh` contains the API key — never commit it with a real key; use a placeholder
-- System prompt is intentionally terse: concise answers, no preamble, no sign-off
-- Stateless by design — no history, no conversation memory
+`generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent`
+Free tier on gemini-2.5-flash-lite is sufficient for personal use. Key lives in `.env`, sourced at runtime via `SCRIPT_DIR`.

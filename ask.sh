@@ -1,41 +1,25 @@
 #!/bin/bash
 
 # @raycast.schemaVersion 1
-# @raycast.title Translate
+# @raycast.title Ask AI
 # @raycast.mode fullOutput
 # @raycast.packageName Quick Brain
 # @raycast.icon 🧠
-# @raycast.description Translates Russian ↔ English
-# @raycast.argument1 { "type": "text", "placeholder": "Word or phrase to translate" }
+# @raycast.description Answer any quick question
+# @raycast.argument1 { "type": "text", "placeholder": "Ask anything" }
 
 QUERY="$1"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 source "$SCRIPT_DIR/.env"
+source "$SCRIPT_DIR/lib.sh"
 
-MODEL="gemini-2.5-flash-lite"
-API_URL="https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${GEMINI_API_KEY}"
+MODEL="gemini-2.5-flash"
 
-PAYLOAD=$(python3 -c "
-import json, sys
-query = sys.argv[1]
-data = {
-  'system_instruction': {
-    'parts': [{'text': 'If the input is in Russian, translate it to English. If it is in English, translate it to Russian. Return only the translation, no explanation.'}]
-  },
-  'contents': [{'parts': [{'text': query}]}]
-}
-print(json.dumps(data))
-" "$QUERY")
+SYSTEM_PROMPT='Be as brief as possible — ideally 1-3 sentences. No preamble, no sign-off, no headers, factual tone.
+- CLI/shell: the command first, one-line explanation only if non-obvious.
+- Definitions: one crisp sentence.
+- Facts (prices, specs, status, policy): state the fact directly.
+- Code/regex: solution first, one-line explanation.
+- Local or cultural context: answer as a knowledgeable local would.'
 
-RESPONSE=$(curl -s -X POST "$API_URL" \
-  -H "Content-Type: application/json" \
-  -d "$PAYLOAD")
-
-python3 -c "
-import json, sys
-data = json.loads(sys.stdin.read())
-if 'error' in data:
-    print('Error:', data['error'].get('message', 'unknown'))
-    sys.exit(1)
-print(data['candidates'][0]['content']['parts'][0]['text'].strip())
-" <<< "$RESPONSE"
+call_gemini "$MODEL" "$SYSTEM_PROMPT" "$QUERY"
